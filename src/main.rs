@@ -8,11 +8,11 @@ use bytes::{BytesMut, BufMut};
 use std::sync::{Arc};
 use tokio::sync::Notify;
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
+//use std::hash::{Hash};
 use tokio::sync::Mutex;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn main() -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     let listener = TcpListener::bind("0.0.0.0:1080").await?;
     println!("SOCKS5 proxy running on 0.0.0.0:1080");
 
@@ -33,7 +33,7 @@ enum SocksAddr {
 }
 
 impl SocksAddr {
-    async fn read_from(stream: &mut TcpStream) -> Result<SocksAddr, Box<dyn std::error::Error + Send + Sync + 'static>> {
+    /*async fn read_from(stream: &mut TcpStream) -> Result<SocksAddr, Box<dyn Error + Send + Sync + 'static>> {
         let atyp = stream.read_u8().await?;
         match atyp {
             1 => {
@@ -55,7 +55,7 @@ impl SocksAddr {
             }
             _ => Err("Unsupported ATYP".into())
         }
-    }
+    }*/
 
     fn write_to(&self, buf: &mut BytesMut) {
         match self {
@@ -79,7 +79,7 @@ impl SocksAddr {
         }
     }
 
-    async fn to_socket_addr(&self, port: u16) -> Result<SocketAddr, Box<dyn std::error::Error + Send + Sync + 'static>> {
+    async fn to_socket_addr(&self, port: u16) -> Result<SocketAddr, Box<dyn Error + Send + Sync + 'static>> {
         match self {
             SocksAddr::Ip(ip) => Ok(SocketAddr::new(*ip, port)),
             SocksAddr::Domain(domain) => {
@@ -91,7 +91,7 @@ impl SocksAddr {
     }
 }
 
-async fn handle_socks5(mut stream: TcpStream) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn handle_socks5(mut stream: TcpStream) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // 1. Handshake
     let ver = stream.read_u8().await?;
     if ver != 5 {
@@ -164,7 +164,7 @@ async fn handle_socks5(mut stream: TcpStream) -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-async fn send_reply(stream: &mut TcpStream, rep: u8, bnd_addr: &SocksAddr, bnd_port: u16) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn send_reply(stream: &mut TcpStream, rep: u8, bnd_addr: &SocksAddr, bnd_port: u16) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     let mut buf = BytesMut::with_capacity(10 + 255);
     buf.put_u8(5);
     buf.put_u8(rep);
@@ -175,7 +175,7 @@ async fn send_reply(stream: &mut TcpStream, rep: u8, bnd_addr: &SocksAddr, bnd_p
     Ok(())
 }
 
-async fn handle_connect(mut client_stream: TcpStream, dest_addr: SocksAddr, dest_port: u16) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn handle_connect(mut client_stream: TcpStream, dest_addr: SocksAddr, dest_port: u16) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // Resolve destination
     let remote_addr = dest_addr.to_socket_addr(dest_port).await?;
 
@@ -204,7 +204,7 @@ async fn handle_connect(mut client_stream: TcpStream, dest_addr: SocksAddr, dest
     }
 }
 
-async fn handle_bind(mut client_stream: TcpStream, _dest_addr: SocksAddr, _dest_port: u16) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn handle_bind(mut client_stream: TcpStream, _dest_addr: SocksAddr, _dest_port: u16) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // Create a listener on 0.0.0.0:0
     let listener = TcpListener::bind("0.0.0.0:0").await?;
     let local_addr = listener.local_addr()?;
@@ -239,7 +239,7 @@ async fn handle_bind(mut client_stream: TcpStream, _dest_addr: SocksAddr, _dest_
     }
 }
 
-async fn handle_udp_associate(mut client_stream: TcpStream) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn handle_udp_associate(mut client_stream: TcpStream) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // Bind UDP socket on 0.0.0.0 with ephemeral port
     let udp_socket = UdpSocket::bind("0.0.0.0:0").await?;
     let local_addr = udp_socket.local_addr()?;
@@ -248,7 +248,7 @@ async fn handle_udp_associate(mut client_stream: TcpStream) -> Result<(), Box<dy
     send_reply(&mut client_stream, 0, &SocksAddr::Ip(local_addr.ip()), local_addr.port()).await?;
 
     // Get client's TCP peer addr (IP)
-    let client_addr = client_stream.peer_addr()?;
+    // let client_addr = client_stream.peer_addr()?;
 
     // Create a notify for shutdown signal when TCP disconnects
     let shutdown_notify = Arc::new(Notify::new());
@@ -270,17 +270,17 @@ async fn handle_udp_associate(mut client_stream: TcpStream) -> Result<(), Box<dy
     });
 
     // Run UDP relay until TCP disconnects
-    udp_relay(udp_socket, client_addr, shutdown_notify).await?;
+    udp_relay(udp_socket, shutdown_notify).await?;
 
     Ok(())
 }
 
-#[derive(Clone, Hash, PartialEq, Eq)]
+/*#[derive(Clone, Hash, PartialEq, Eq)]
 struct FragKey {
     client: SocketAddr,
     dst: SocketAddr,
     id: u8,
-}
+}*/
 
 // UDP fragmentation buffer manager
 struct FragBuffer {
@@ -337,7 +337,7 @@ impl FragBuffer {
 }
 
 // SOCKS5 UDP relay task with fragmentation support
-async fn udp_relay(udp_sock: UdpSocket, client_addr: SocketAddr, shutdown_notify: Arc<Notify>) -> Result<(), Box<dyn std::error::Error + Send + Sync + 'static>> {
+async fn udp_relay(udp_sock: UdpSocket, shutdown_notify: Arc<Notify>) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     use std::time::{Instant};
     use tokio::time::interval;
 
@@ -361,7 +361,8 @@ async fn udp_relay(udp_sock: UdpSocket, client_addr: SocketAddr, shutdown_notify
     loop {
         select! {
             _ = shutdown_notify.notified() => {
-                println!("TCP connection closed, shutting down UDP relay");
+                // Standart procedure, no need to print line
+                // println!("TCP connection closed, shutting down UDP relay");
                 break;
             }
             recv = udp_sock.recv_from(&mut buf) => {
@@ -413,7 +414,7 @@ async fn udp_relay(udp_sock: UdpSocket, client_addr: SocketAddr, shutdown_notify
                 // If frag == 0 and total fragments > 1, then last fragment, otherwise buffer fragments
                 if frag > 0 {
                     // Buffer fragment
-                    let key = (addr, dst_addr.to_socket_addr(dst_port).await?, frag);
+                    // let key = (addr, dst_addr.to_socket_addr(dst_port).await?, frag);
                     let mut map = frag_map.lock().await;
                     let entry = map.entry((addr, dst_addr.to_socket_addr(dst_port).await? ,frag)).or_insert_with(|| (FragBuffer::new(), Instant::now()));
 
