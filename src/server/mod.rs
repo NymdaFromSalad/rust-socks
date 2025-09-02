@@ -1,10 +1,14 @@
+pub mod structures;
+
 use std::net::IpAddr;
 use std::error::Error;
 use tokio::net::TcpStream;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::server::structures::socksaddr::SocksAddr;
+
 use crate::trashbin::{
-    SocksAddr, send_reply, handle_connect,
+    send_reply, handle_connect,
     handle_bind, handle_udp_associate
 };
 

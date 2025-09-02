@@ -11,70 +11,9 @@ use std::collections::HashMap;
 //use std::hash::{Hash};
 use tokio::sync::Mutex;
 
-#[derive(Debug)]
-pub enum SocksAddr {
-    Ip(std::net::IpAddr),
-    Domain(String),
-}
+use crate::server::structures::fragbuff::FragBuffer;
+use crate::server::structures::socksaddr::SocksAddr;
 
-impl SocksAddr {
-    /*async fn read_from(stream: &mut TcpStream) -> Result<SocksAddr, Box<dyn Error + Send + Sync + 'static>> {
-        let atyp = stream.read_u8().await?;
-        match atyp {
-            1 => {
-                let mut buf = [0u8;4];
-                stream.read_exact(&mut buf).await?;
-                Ok(SocksAddr::Ip(std::net::IpAddr::V4(buf.into())))
-            }
-            3 => {
-                let len = stream.read_u8().await?;
-                let mut buf = vec![0u8; len as usize];
-                stream.read_exact(&mut buf).await?;
-                let domain = String::from_utf8(buf)?;
-                Ok(SocksAddr::Domain(domain))
-            }
-            4 => {
-                let mut buf = [0u8;16];
-                stream.read_exact(&mut buf).await?;
-                Ok(SocksAddr::Ip(std::net::IpAddr::V6(buf.into())))
-            }
-            _ => Err("Unsupported ATYP".into())
-        }
-    }*/
-
-    fn write_to(&self, buf: &mut BytesMut) {
-        match self {
-            SocksAddr::Ip(ip) => {
-                match ip {
-                    IpAddr::V4(ipv4) => {
-                        buf.put_u8(1);
-                        buf.extend_from_slice(&ipv4.octets());
-                    }
-                    IpAddr::V6(ipv6) => {
-                        buf.put_u8(4);
-                        buf.extend_from_slice(&ipv6.octets());
-                    }
-                }
-            }
-            SocksAddr::Domain(domain) => {
-                buf.put_u8(3);
-                buf.put_u8(domain.len() as u8);
-                buf.extend_from_slice(domain.as_bytes());
-            }
-        }
-    }
-
-    async fn to_socket_addr(&self, port: u16) -> Result<SocketAddr, Box<dyn Error + Send + Sync + 'static>> {
-        match self {
-            SocksAddr::Ip(ip) => Ok(SocketAddr::new(*ip, port)),
-            SocksAddr::Domain(domain) => {
-                // Resolve domain
-                let addrs = tokio::net::lookup_host((domain.as_str(), port)).await?;
-                addrs.into_iter().next().ok_or_else(|| "Failed to resolve domain".into())
-            }
-        }
-    }
-}
 
 pub async fn send_reply(stream: &mut TcpStream, rep: u8, bnd_addr: &SocksAddr, bnd_port: u16) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     let mut buf = BytesMut::with_capacity(10 + 255);
@@ -193,60 +132,6 @@ struct FragKey {
     dst: SocketAddr,
     id: u8,
 }*/
-
-// UDP fragmentation buffer manager
-pub struct FragBuffer {
-    fragments: HashMap<u8, Vec<u8>>, // frag index -> payload
-    total_fragments: Option<u8>,
-    received: u8,
-}
-
-impl FragBuffer {
-    fn new() -> Self {
-        Self {
-            fragments: HashMap::new(),
-            total_fragments: None,
-            received: 0,
-        }
-    }
-
-    fn insert_fragment(&mut self, frag: u8, payload: &[u8]) {
-        if !self.fragments.contains_key(&frag) {
-            self.fragments.insert(frag, payload.to_vec());
-            self.received += 1;
-            if frag == 0 {
-                // frag==0 means last fragment
-                self.total_fragments = Some(self.received);
-            }
-        }
-    }
-
-    fn is_complete(&self) -> bool {
-        match self.total_fragments {
-            Some(total) => self.received >= total,
-            None => false,
-        }
-    }
-
-    fn assemble(&self) -> Option<Vec<u8>> {
-        if !self.is_complete() {
-            return None;
-        }
-        let mut out = Vec::new();
-        // Fragments go from high frag number to 0 (per RFC 1928 fragment ordering)
-        // We reverse order because frag==0 is last fragment
-        let mut frags: Vec<_> = self.fragments.keys().cloned().collect();
-        frags.sort_by(|a,b| b.cmp(a)); // descending
-        for f in frags {
-            if let Some(payload) = self.fragments.get(&f) {
-                out.extend(payload);
-            } else {
-                return None;
-            }
-        }
-        Some(out)
-    }
-}
 
 // SOCKS5 UDP relay task with fragmentation support
 pub async fn udp_relay(udp_sock: UdpSocket, shutdown_notify: Arc<Notify>) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {

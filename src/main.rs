@@ -1,10 +1,9 @@
 use tokio::net::TcpListener;
 use std::error::Error;
 
+mod trashbin;
 mod server;
 use crate::server::handle_socks5;
-
-mod trashbin;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
