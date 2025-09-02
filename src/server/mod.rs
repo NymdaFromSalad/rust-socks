@@ -1,4 +1,5 @@
 pub mod structures;
+pub mod tcp;
 
 use std::net::IpAddr;
 use std::error::Error;
@@ -8,9 +9,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use crate::server::structures::socksaddr::SocksAddr;
 
 use crate::trashbin::{
-    send_reply, handle_connect,
-    handle_bind, handle_udp_associate
+    handle_udp_associate
 };
+
+use crate::server::tcp::{send_reply, handle_connect, handle_bind};
 
 pub async fn handle_socks5(mut stream: TcpStream) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // 1. Handshake
