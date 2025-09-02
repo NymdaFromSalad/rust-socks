@@ -1,7 +1,6 @@
 use tokio::net::TcpListener;
 use std::error::Error;
 
-mod trashbin;
 mod server;
 use crate::server::handle_socks5;
 
