@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::error::Error;
 use bytes::{BytesMut, BufMut};
 
-use crate::server::structures::socksaddr::SocksAddr;
+use crate::server::SocksAddr;
 
 
 pub async fn send_reply(stream: &mut TcpStream, rep: u8, bnd_addr: &SocksAddr, bnd_port: u16) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {

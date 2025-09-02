@@ -11,8 +11,8 @@ use std::collections::HashMap;
 //use std::hash::{Hash};
 use tokio::sync::Mutex;
 
-use crate::server::structures::fragbuff::FragBuffer;
-use crate::server::structures::socksaddr::SocksAddr;
+use crate::server::FragBuffer;
+use crate::server::SocksAddr;
 
 use crate::server::tcp::send_reply;
 
