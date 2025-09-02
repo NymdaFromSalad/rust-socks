@@ -4,12 +4,9 @@ use tokio::net::TcpStream;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 
-use crate::trashbin::{
-    handle_udp_associate
-};
-
 use crate::server::tcp::{send_reply, handle_connect, handle_bind};
 use crate::server::SocksAddr;
+use crate::server::handle_udp_associate;
 
 pub async fn handle_socks5(mut stream: TcpStream) -> Result<(), Box<dyn Error + Send + Sync + 'static>> {
     // 1. Handshake
